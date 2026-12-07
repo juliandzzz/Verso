@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verso — App Icon Workbench</title>
+<style>
+  :root { color-scheme: dark light; --bg: #0f1117; --card: #171a24; --border: rgba(255,255,255,.10); --text: #eef1f8; --muted: #9aa4bc; --accent: #6ea2ff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif; background: var(--bg); color: var(--text); padding: 28px 32px 48px; }
+  h1 { margin: 0 0 4px; font-size: 22px; font-weight: 650; letter-spacing: -0.02em; }
+  .sub { margin: 0 0 24px; color: var(--muted); font-size: 13px; }
+  .grid { display: grid; grid-template-columns: 360px 1fr; gap: 22px; align-items: start; max-width: 1180px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px; }
+  .card h2 { margin: 0 0 14px; font-size: 13px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+  .hero-stage { width: 318px; height: 318px; border-radius: 14px; display: grid; place-items: center; position: relative; transition: background .2s; }
+  .hero-stage.dark { background: radial-gradient(circle at 30% 20%, #242a3d, #0d1018); }
+  .hero-stage.light { background: radial-gradient(circle at 30% 20%, #ffffff, #dde3ef); }
+  .hero-stage.wall { background: linear-gradient(135deg, #2b5876 0%, #4e4376 50%, #1c2942 100%); }
+  .squircle { clip-path: url(#apple-squircle); display: block; }
+  .hero-icon { width: 256px; height: 256px; filter: drop-shadow(0 18px 30px rgba(0,0,0,.42)); }
+  .guide-overlay { position: absolute; width: 256px; height: 256px; pointer-events: none; display: none; }
+  .guide-overlay.show { display: block; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  button { appearance: none; border: 1px solid var(--border); background: rgba(255,255,255,.06); color: var(--text); border-radius: 8px; padding: 7px 11px; font-size: 12px; font-weight: 500; cursor: pointer; }
+  button:hover { background: rgba(255,255,255,.12); }
+  button.active { border-color: var(--accent); background: rgba(110,162,255,.18); }
+  .row { display: flex; flex-wrap: wrap; gap: 18px; align-items: end; }
+  .tile { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .tile span { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .strip { padding: 16px 18px; border-radius: 12px; display: flex; flex-wrap: wrap; gap: 18px; align-items: end; }
+  .strip.light { background: #eceff5; color: #333; }
+  .strip.light span { color: #566074; }
+  .strip.dark { background: #10131b; margin-top: 12px; }
+  .mono svg { filter: grayscale(1) contrast(1.18); }
+  .dark-sim svg { filter: brightness(.88) contrast(1.06); }
+  .tinted svg { filter: sepia(.35) hue-rotate(185deg) saturate(1.4); }
+  .dock { margin-top: 16px; padding: 10px 16px; border-radius: 20px; background: rgba(255,255,255,.10); backdrop-filter: blur(20px); border: 1px solid rgba(255,255,255,.16); display: inline-flex; gap: 14px; align-items: center; }
+  .dock-peer { width: 56px; height: 56px; border-radius: 13px; display: grid; place-items: center; font-size: 11px; font-weight: 600; color: rgba(255,255,255,.85); }
+  .export-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+  label.chk { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); margin-left: 6px; }
+</style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute">
+    <defs>
+      <clipPath id="apple-squircle" clipPathUnits="objectBoundingBox">
+        <path id="squircle-path" d="M 0.5,0 C 0.145,0 0,0.145 0,0.5 C 0,0.855 0.145,1 0.5,1 C 0.855,1 1,0.855 1,0.5 C 1,0.145 0.855,0 0.5,0 Z"/>
+      </clipPath>
+    </defs>
+  </svg>
+  <h1>Verso — App Icon Workbench</h1>
+  <p class="sub">Concept A: Verso Fold (1024×1024 semantic layers · macOS 26/27 Liquid Glass + unmasked PNG / SVG export)</p>
+  <div class="grid">
+    <div class="card">
+      <h2>Hero Preview</h2>
+      <div id="stage" class="hero-stage dark">
+        <div class="hero-icon">
+          <svg id="master-icon" class="squircle" viewBox="0 0 1024 1024" width="256" height="256" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="bg-grad" x1="0.5" y1="0" x2="0.5" y2="1">
+                <stop offset="0%" stop-color="#1D356C"/>
+                <stop offset="100%" stop-color="#0B1430"/>
+              </linearGradient>
+              <linearGradient id="verso-back-grad" x1="0.75" y1="0.20" x2="0.45" y2="0.86">
+                <stop offset="0%" stop-color="#8EC0FF"/>
+                <stop offset="55%" stop-color="#5B95FA"/>
+                <stop offset="100%" stop-color="#3B72E6"/>
+              </linearGradient>
+              <linearGradient id="verso-front-grad" x1="0.25" y1="0.18" x2="0.65" y2="0.88">
+                <stop offset="0%" stop-color="#FFFFFF"/>
+                <stop offset="68%" stop-color="#F2F5FC"/>
+                <stop offset="100%" stop-color="#DCE5F7"/>
+              </linearGradient>
+            </defs>
+            <g id="bg"><rect width="1024" height="1024" fill="url(#bg-grad)"/></g>
+            <g id="fg-back" opacity="0.90"><path d="M 627.65 262.34 Q 642.00 236.00 672.00 236.00 L 782.00 236.00 Q 828.00 236.00 805.99 276.39 L 534.01 775.61 Q 512.00 816.00 489.99 775.61 L 433.35 671.64 Q 419.00 645.30 433.35 618.96 Z" fill="url(#verso-back-grad)"/></g>
+            <g id="fg-front"><path d="M 218.01 276.39 Q 196.00 236.00 242.00 236.00 L 352.00 236.00 Q 382.00 236.00 396.35 262.34 L 590.65 618.96 Q 605.00 645.30 590.65 671.64 L 534.01 775.61 Q 512.00 816.00 489.99 775.61 Z" fill="url(#verso-front-grad)"/></g>
+          </svg>
+        </div>
+        <svg id="guides" class="guide-overlay" viewBox="0 0 1024 1024">
+          <circle cx="512" cy="512" r="410" fill="none" stroke="#ff6b6b" stroke-width="4" stroke-dasharray="14 10"/>
+          <line x1="512" y1="0" x2="512" y2="1024" stroke="rgba(255,107,107,.5)" stroke-width="3"/>
+          <line x1="0" y1="512" x2="1024" y2="512" stroke="rgba(255,107,107,.5)" stroke-width="3"/>
+        </svg>
+      </div>
+      <div class="controls">
+        <button class="active" onclick="setBg('dark', this)">Dark</button>
+        <button onclick="setBg('light', this)">Light</button>
+        <button onclick="setBg('wall', this)">Wallpaper</button>
+        <button onclick="toggleGuides(this)">80% Safe Zone</button>
+      </div>
+      <div class="export-row">
+        <button onclick="exportPNG(1024)">PNG 1024</button>
+        <button onclick="exportPNG(512)">PNG 512</button>
+        <button onclick="exportLayer('fg-front', 'verso-front.svg')">front.svg</button>
+        <button onclick="exportLayer('fg-back', 'verso-back.svg')">back.svg</button>
+        <label class="chk"><input id="maskToggle" type="checkbox">Mask PNG</label>
+      </div>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:20px;">
+      <div class="card">
+        <h2>Appearance & Contrast Audit</h2>
+        <div class="row" id="appearances"></div>
+        <div class="dock" id="dock-strip">
+          <div class="dock-peer" style="background:linear-gradient(180deg,#3b82f6,#1d4ed8)">Mail</div>
+          <div class="dock-peer" style="background:linear-gradient(180deg,#f59e0b,#d97706)">Notes</div>
+          <div id="dock-verso"></div>
+          <div class="dock-peer" style="background:linear-gradient(180deg,#22c55e,#15803d)">Msg</div>
+          <div class="dock-peer" style="background:linear-gradient(180deg,#64748b,#334155)">Term</div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Real-Size Legibility (180 px → 16 px)</h2>
+        <div class="strip light" id="sizes-light"></div>
+        <div class="strip dark" id="sizes-dark"></div>
+      </div>
+    </div>
+  </div>
+<script>
+  // Exact n=5 superellipse clip path (256 samples)
+  (function buildSquircle() {
+    const pts = [];
+    const N = 256;
+    for (let i = 0; i < N; i++) {
+      const t = (i / N) * Math.PI * 2;
+      const ct = Math.cos(t), st = Math.sin(t);
+      const x = 0.5 + 0.5 * Math.sign(ct) * Math.pow(Math.abs(ct), 2 / 5);
+      const y = 0.5 + 0.5 * Math.sign(st) * Math.pow(Math.abs(st), 2 / 5);
+      pts.push((i === 0 ? 'M ' : 'L ') + x.toFixed(5) + ' ' + y.toFixed(5));
+    }
+    document.getElementById('squircle-path').setAttribute('d', pts.join(' ') + ' Z');
+  })();
+  const master = document.getElementById('master-icon');
+  function cloneIcon(px, masked = true) {
+    const c = master.cloneNode(true);
+    c.removeAttribute('id');
+    c.setAttribute('width', px); c.setAttribute('height', px);
+    if (!masked) c.classList.remove('squircle');
+    return c;
+  }
+  [['Default',''], ['Dark','dark-sim'], ['Tinted','tinted'], ['Monochrome','mono'], ['Unmasked','']].forEach(([label, cls]) => {
+    const d = document.createElement('div'); d.className = 'tile ' + cls;
+    d.appendChild(cloneIcon(96, label !== 'Unmasked'));
+    const s = document.createElement('span'); s.textContent = label; d.appendChild(s);
+    document.getElementById('appearances').appendChild(d);
+  });
+  document.getElementById('dock-verso').appendChild(cloneIcon(56, true));
+  [180, 120, 64, 60, 32, 20, 16].forEach(sz => {
+    ['sizes-light', 'sizes-dark'].forEach(id => {
+      const d = document.createElement('div'); d.className = 'tile';
+      d.appendChild(cloneIcon(sz, true));
+      const s = document.createElement('span'); s.textContent = sz + 'px'; d.appendChild(s);
+      document.getElementById(id).appendChild(d);
+    });
+  });
+  function setBg(cls, btn) {
+    document.getElementById('stage').className = 'hero-stage ' + cls;
+    btn.parentElement.querySelectorAll('button').forEach((b, i) => { if (i < 3) b.classList.toggle('active', b === btn); });
+  }
+  function toggleGuides(btn) {
+    btn.classList.toggle('active');
+    document.getElementById('guides').classList.toggle('show');
+  }
+  function exportPNG(size) {
+    const masked = document.getElementById('maskToggle').checked;
+    const clone = cloneIcon(size, false);
+    const xml = new XMLSerializer().serializeToString(clone);
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas'); cv.width = size; cv.height = size;
+      const ctx = cv.getContext('2d');
+      if (masked) {
+        ctx.beginPath();
+        for (let i = 0; i < 256; i++) {
+          const t = (i / 256) * Math.PI * 2;
+          const x = size * (0.5 + 0.5 * Math.sign(Math.cos(t)) * Math.pow(Math.abs(Math.cos(t)), 0.4));
+          const y = size * (0.5 + 0.5 * Math.sign(Math.sin(t)) * Math.pow(Math.abs(Math.sin(t)), 0.4));
+          i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        }
+        ctx.closePath(); ctx.clip();
+      }
+      ctx.drawImage(img, 0, 0, size, size);
+      cv.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'verso-icon-' + size + (masked ? '-masked' : '') + '.png'; a.click(); });
+    };
+    img.src = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml' }));
+  }
+  function exportLayer(layerId, filename) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    svg.setAttribute('viewBox', '0 0 1024 1024'); svg.setAttribute('width', '1024'); svg.setAttribute('height', '1024');
+    svg.appendChild(master.querySelector('defs').cloneNode(true));
+    svg.appendChild(master.querySelector('#' + layerId).cloneNode(true));
+    const xml = new XMLSerializer().serializeToString(svg);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml' })); a.download = filename; a.click();
+  }
+</script>
+</body>
+</html>

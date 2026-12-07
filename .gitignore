@@ -1,0 +1,9 @@
+.build/
+.swiftpm/
+build/
+crates/verso-core/target/
+Packages/SkimNotes/.build/
+*.xcodeproj/
+*.xcworkspace/
+.DS_Store
+DerivedData/
