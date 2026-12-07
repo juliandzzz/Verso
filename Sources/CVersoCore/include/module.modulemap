@@ -1,0 +1,4 @@
+module CVersoCore [system] {
+    header "verso_core.h"
+    export *
+}

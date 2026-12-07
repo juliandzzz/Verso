@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Forward sync helper for LaTeX/Typst editors -> Verso via verso://sync URL scheme.
+# Usage: displayline [-r] [-b] [-g] <line> <pdf_file> [source_file]
+set -euo pipefail
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -r|-b|-g|-o) shift ;;
+        --) shift; break ;;
+        -*) shift ;;
+        *) break ;;
+    esac
+done
+
+if [[ $# -lt 2 ]]; then
+    echo "Usage: displayline <line> <pdf_file> [source_file]" >&2
+    exit 1
+fi
+
+LINE="$1"
+PDF_PATH="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
+SRC_PATH=""
+if [[ $# -ge 3 && -n "$3" ]]; then
+    SRC_PATH="$(cd "$(dirname "$3")" && pwd)/$(basename "$3")"
+fi
+
+URL=$(python3 -c 'import sys, urllib.parse; q={"line": sys.argv[1], "pdf": sys.argv[2]}; q.update({"file": sys.argv[3]} if sys.argv[3] else {}); print("verso://sync?" + urllib.parse.urlencode(q))' "$LINE" "$PDF_PATH" "$SRC_PATH")
+open "$URL"
