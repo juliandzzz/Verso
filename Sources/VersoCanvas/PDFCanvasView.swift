@@ -20,7 +20,13 @@ public final class PDFCanvasView: NSView {
     public var visiblePages: [PDFPage] { pdfView.visiblePages }
     public var displayMode: PDFDisplayMode {
         get { pdfView.displayMode }
-        set { if pdfView.displayMode != newValue { pdfView.displayMode = newValue } }
+        set {
+            guard pdfView.displayMode != newValue else { return }
+            resizeReader {
+                pdfView.displayMode = newValue
+                updateReaderTop()
+            }
+        }
     }
     public var displayBox: PDFDisplayBox {
         get { pdfView.displayBox }
@@ -28,22 +34,22 @@ public final class PDFCanvasView: NSView {
     }
     public var displaysAsBook: Bool {
         get { pdfView.displaysAsBook }
-        set { if pdfView.displaysAsBook != newValue { pdfView.displaysAsBook = newValue } }
+        set { if pdfView.displaysAsBook != newValue { resizeReader { pdfView.displaysAsBook = newValue } } }
     }
     public var backgroundColor: NSColor {
         get { pdfView.backgroundColor }
         set { pdfView.backgroundColor = newValue }
     }
+    public private(set) var zoomMode: ReadingZoomMode = .automatic {
+        didSet { if zoomMode != oldValue { updateReaderTop() } }
+    }
     public var autoScales: Bool {
         get { pdfView.autoScales }
-        set { if pdfView.autoScales != newValue { pdfView.autoScales = newValue } }
+        set { setZoomMode(newValue ? .automatic : .manual) }
     }
     public var scaleFactor: CGFloat {
         get { pdfView.scaleFactor }
-        set {
-            pdfView.autoScales = false
-            pdfView.scaleFactor = min(max(pdfView.minScaleFactor, newValue), pdfView.maxScaleFactor)
-        }
+        set { setZoomMode(.manual, scale: newValue) }
     }
     public var minScaleFactor: CGFloat {
         get { pdfView.minScaleFactor }
@@ -59,7 +65,7 @@ public final class PDFCanvasView: NSView {
     public var activeColor: NSColor = .systemYellow
     public var activeLineWidth: CGFloat = 2
     public var onPageChanged: ((Int) -> Void)?
-    public var onScaleChanged: ((CGFloat, Bool) -> Void)?
+    public var onScaleChanged: ((CGFloat, ReadingZoomMode) -> Void)?
     public var onSelectionQuickActions: ((PDFSelection?, CGRect?) -> Void)?
     public var onAnnotationsChanged: (() -> Void)?
     public var onAnnotationSelected: ((PDFAnnotation?) -> Void)?
@@ -70,6 +76,9 @@ public final class PDFCanvasView: NSView {
     public var onLiveScrollChanged: ((Bool) -> Void)?
 
     private let pdfView = NativePDFView(frame: .zero)
+    private lazy var fullHeightTop = pdfView.topAnchor.constraint(equalTo: topAnchor)
+    private lazy var readingAreaTop = pdfView.topAnchor.constraint(equalTo: safeAreaLayoutGuide.topAnchor)
+
     private var toneOverlay: PaperToneOverlayView?
     private weak var observedScrollView: NSScrollView?
     private weak var session: DocumentSession?
@@ -78,7 +87,7 @@ public final class PDFCanvasView: NSView {
     private var updatingViewport = false
     private var reportedPageIndex: Int?
     private var reportedScale: CGFloat = 0
-    private var reportedAutoScales = true
+    private var reportedZoomMode: ReadingZoomMode = .automatic
     private var gesture: CanvasGesture?
     private var readingPosition: ReadingPosition?
     private var readingInverted = false
@@ -93,6 +102,7 @@ public final class PDFCanvasView: NSView {
         super.init(frame: .zero)
         wantsLayer = true
         pdfView.canvas = self
+        pdfView.disableAutomaticDocumentAnalysis()
         pdfView.displayBox = .cropBox
         pdfView.interpolationQuality = .high
         pdfView.minScaleFactor = 0.15
@@ -112,7 +122,7 @@ public final class PDFCanvasView: NSView {
         pdfView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(pdfView)
         NSLayoutConstraint.activate([
-            pdfView.topAnchor.constraint(equalTo: topAnchor),
+            fullHeightTop,
             pdfView.bottomAnchor.constraint(equalTo: bottomAnchor),
             pdfView.leadingAnchor.constraint(equalTo: leadingAnchor),
             pdfView.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -126,18 +136,21 @@ public final class PDFCanvasView: NSView {
 
     public required init?(coder: NSCoder) { nil }
 
-    public override var acceptsFirstResponder: Bool { true }
-
-    public override func keyDown(with event: NSEvent) {
-        if handleKeyDown(event) { return }
-        pdfView.keyDown(with: event)
+    // PDFKit fits paged content to its entire frame, including any area under the toolbar.
+    // Continuous reading keeps the full-height scrolling surface.
+    private func updateReaderTop() {
+        let paged = displayMode == .singlePage || displayMode == .twoUp
+        let inset = isEditable && paged && (zoomMode == .automatic || zoomMode == .page)
+        guard readingAreaTop.isActive != inset else { return }
+        (inset ? fullHeightTop : readingAreaTop).isActive = false
+        (inset ? readingAreaTop : fullHeightTop).isActive = true
     }
 
     public override func layout() {
         super.layout()
         attachScrollViewObservers()
         if mode == .primary, let scrollView = observedScrollView {
-            let top = safeAreaInsets.top
+            let top = pdfView.safeAreaInsets.top
             if scrollView.scrollerInsets.top != top {
                 scrollView.scrollerInsets = NSEdgeInsets(top: top, left: 0, bottom: 0, right: 0)
             }
@@ -170,6 +183,96 @@ public final class PDFCanvasView: NSView {
         attachScrollViewObservers()
         if let session { applyReadingBar(from: session) }
         publishViewport()
+    }
+
+    public func setZoomMode(_ mode: ReadingZoomMode, scale: CGFloat? = nil) {
+        let previous = updatingViewport
+        updatingViewport = true
+        zoomMode = mode
+        if pdfView.autoScales != (mode == .automatic) { pdfView.autoScales = mode == .automatic }
+        switch mode {
+        case .automatic: break
+        case .manual:
+            if let scale { applyScale(scale) }
+        case .width, .page: refit()
+        }
+        updatingViewport = previous
+        publishViewport()
+    }
+
+    private func applyScale(_ scale: CGFloat) {
+        let target = min(max(minScaleFactor, scale), maxScaleFactor)
+        if abs(scaleFactor - target) > 0.0001 { pdfView.scaleFactor = target }
+    }
+
+    private func refit() {
+        guard zoomMode == .width || zoomMode == .page,
+              let target = fittingScale(widthOnly: zoomMode == .width) else { return }
+        applyScale(target)
+    }
+
+    private struct ReadingAnchor {
+        let page: PDFPage
+        let point: CGPoint
+        let offset: CGPoint
+    }
+
+    private func readingAnchor() -> ReadingAnchor? {
+        let area = pdfView.safeAreaRect
+        guard !area.isEmpty else { return nil }
+        let target = CGPoint(x: area.midX, y: area.maxY - area.height / 3)
+        func anchor(_ page: PDFPage, _ point: CGPoint) -> ReadingAnchor {
+            let position = pdfView.convert(point, from: page)
+            return ReadingAnchor(page: page, point: point,
+                                 offset: CGPoint(x: position.x - area.midX, y: area.maxY - position.y))
+        }
+        func visible(_ page: PDFPage, _ rect: CGRect) -> ReadingAnchor? {
+            let intersection = pdfView.convert(rect, from: page).intersection(area)
+            guard !intersection.isEmpty else { return nil }
+            let middle = CGPoint(x: intersection.midX, y: intersection.midY)
+            return anchor(page, pdfView.convert(middle, to: page))
+        }
+        if let note = overlayProvider.selectedAnnotation, let page = note.page,
+           let selected = visible(page, note.bounds) { return selected }
+        if let selection = pdfView.currentSelection {
+            for page in visiblePages where selection.pages.contains(page) {
+                if let selected = visible(page, selection.bounds(for: page)) { return selected }
+            }
+        }
+        if let bar = readingPosition, let page = document?.page(at: bar.pageIndex),
+           let line = visible(page, bar.line) { return line }
+        guard let page = pdfView.page(for: target, nearest: true) else { return nil }
+        return anchor(page, pdfView.convert(target, to: page))
+    }
+
+    private func restoreReadingAnchor(_ anchor: ReadingAnchor) {
+        guard let scroll = observedScrollView else { return }
+        let clip = scroll.contentView
+        let area = pdfView.safeAreaRect
+        let desired = CGPoint(x: area.midX + anchor.offset.x, y: area.maxY - anchor.offset.y)
+        let actual = pdfView.convert(anchor.point, from: anchor.page)
+        let from = clip.convert(actual, from: pdfView)
+        let to = clip.convert(desired, from: pdfView)
+        let proposed = clip.bounds.offsetBy(dx: from.x - to.x, dy: from.y - to.y)
+        let origin = clip.constrainBoundsRect(proposed).origin
+        guard origin != clip.bounds.origin else { return }
+        clip.scroll(to: origin)
+        scroll.reflectScrolledClipView(clip)
+    }
+
+    fileprivate func resizeReader(_ resize: () -> Void) {
+        guard isEditable, !updatingViewport, document != nil else { resize(); return }
+        preserveReadingAnchor(during: resize)
+        publishViewport()
+    }
+
+    private func preserveReadingAnchor(during resize: () -> Void = {}) {
+        let anchor = readingAnchor()
+        updatingViewport = true
+        resize()
+        refit()
+        if let anchor { restoreReadingAnchor(anchor) }
+        updatingViewport = false
     }
 
     public func fittingScale(widthOnly: Bool) -> CGFloat? {
@@ -213,10 +316,7 @@ public final class PDFCanvasView: NSView {
                 jumpToPage(session.currentPageIndex, animated: false)
             }
         }
-        if autoScales != session.autoScales { autoScales = session.autoScales }
-        if !session.autoScales, session.scaleFactor > 0, abs(scaleFactor - session.scaleFactor) > 1e-4 {
-            scaleFactor = session.scaleFactor
-        }
+        setZoomMode(session.zoomMode, scale: session.scaleFactor)
         if let jump = session.pendingPageJump, jump.nonce != lastJumpNonce, document?.page(at: jump.pageIndex) != nil {
             lastJumpNonce = jump.nonce
             jumpToPage(jump.pageIndex, animated: false)
@@ -243,6 +343,7 @@ public final class PDFCanvasView: NSView {
         }
         needsDisplay = true
         layer?.setNeedsDisplay()
+        updateScrollerContrast()
         CATransaction.commit()
         CATransaction.flush()
     }
@@ -350,7 +451,7 @@ public final class PDFCanvasView: NSView {
             let topLeft = CGPoint(x: pdfView.bounds.minX, y: pdfView.bounds.maxY)
             point = pdfView.convert(topLeft, to: page)
         }
-        return HotReloadViewportSnapshot(pageIndex: index, pagePoint: point, scaleFactor: scaleFactor, autoScales: autoScales)
+        return HotReloadViewportSnapshot(pageIndex: index, pagePoint: point, scaleFactor: scaleFactor, zoomMode: zoomMode)
     }
 
     public func restoreViewportSnapshot(_ snapshot: HotReloadViewportSnapshot) {
@@ -358,10 +459,7 @@ public final class PDFCanvasView: NSView {
         let previous = updatingViewport
         updatingViewport = true
         let clamped = min(max(snapshot.pageIndex, 0), document.pageCount - 1)
-        pdfView.autoScales = snapshot.autoScales
-        if !snapshot.autoScales, snapshot.scaleFactor.isFinite, snapshot.scaleFactor > 0 {
-            pdfView.scaleFactor = min(max(pdfView.minScaleFactor, snapshot.scaleFactor), pdfView.maxScaleFactor)
-        }
+        setZoomMode(snapshot.zoomMode, scale: snapshot.scaleFactor)
         if let page = document.page(at: clamped) {
             pdfView.go(to: PDFDestination(page: page, at: snapshot.pagePoint))
         }
@@ -446,14 +544,25 @@ public final class PDFCanvasView: NSView {
         if mode == .primary {
             scrollView.automaticallyAdjustsContentInsets = false
             scrollView.contentInsets = NSEdgeInsets()
-            scrollView.scrollerInsets = NSEdgeInsets(top: safeAreaInsets.top, left: 0, bottom: 0, right: 0)
+            scrollView.scrollerInsets = NSEdgeInsets(top: pdfView.safeAreaInsets.top, left: 0, bottom: 0, right: 0)
         }
         nc.addObserver(self, selector: #selector(willStartLiveScroll), name: NSScrollView.willStartLiveScrollNotification, object: scrollView)
         nc.addObserver(self, selector: #selector(didEndLiveScroll), name: NSScrollView.didEndLiveScrollNotification, object: scrollView)
     }
 
+    private func updateScrollerContrast() {
+        guard isEditable, let scroll = observedScrollView, let bar = scroll.verticalScroller else { return }
+        // The paper-tone overlay blends the scroller along with the page. Before
+        // blending, only the original window gutter follows the system appearance.
+        let edge = CGPoint(x: pdfView.bounds.maxX - bar.bounds.width / 2, y: pdfView.safeAreaRect.midY)
+        let overPaper = paperTone != .original || pdfView.page(for: edge, nearest: false) != nil
+        let style: NSScroller.KnobStyle = overPaper ? .dark : .default
+        if scroll.scrollerKnobStyle != style { scroll.scrollerKnobStyle = style }
+    }
+
     @objc private func willStartLiveScroll() {
         isLiveScrolling = true
+        updateScrollerContrast()
         onLiveScrollChanged?(true)
     }
 
@@ -467,13 +576,20 @@ public final class PDFCanvasView: NSView {
         guard !isLiveScrolling else { return }
         publishViewport()
     }
-    @objc private func pdfScaleChanged() { publishViewport() }
+    @objc private func pdfScaleChanged() {
+        guard !updatingViewport else { return }
+        if !pdfView.autoScales && abs(scaleFactor - reportedScale) > 0.0001 { zoomMode = .manual }
+        publishViewport()
+    }
     @objc private func pdfSelectionChanged() {
         if pdfView.currentSelection == nil { onSelectionQuickActions?(nil, nil) }
     }
 
     private func publishViewport() {
         guard !updatingViewport else { return }
+        if reportedPageIndex != currentPageIndex, zoomMode == .width || zoomMode == .page {
+            preserveReadingAnchor()
+        }
         if let document, document.pageCount > 0 {
             let index = currentPageIndex
             if reportedPageIndex != index {
@@ -481,12 +597,12 @@ public final class PDFCanvasView: NSView {
                 onPageChanged?(index)
             }
         }
+        updateScrollerContrast()
         let scale = pdfView.scaleFactor
-        let auto = pdfView.autoScales
-        if abs(reportedScale - scale) > 1e-4 || reportedAutoScales != auto {
+        if abs(reportedScale - scale) > 1e-4 || reportedZoomMode != zoomMode {
             reportedScale = scale
-            reportedAutoScales = auto
-            onScaleChanged?(scale, auto)
+            reportedZoomMode = zoomMode
+            onScaleChanged?(scale, zoomMode)
         }
     }
 
@@ -892,9 +1008,27 @@ public final class PDFCanvasView: NSView {
 private final class NativePDFView: PDFView {
     weak var canvas: PDFCanvasView?
 
+    override func setFrameSize(_ newSize: NSSize) {
+        guard let canvas, newSize != frame.size else { super.setFrameSize(newSize); return }
+        canvas.resizeReader { super.setFrameSize(newSize) }
+    }
+
+    override func copy(_ sender: Any?) {
+        guard document?.allowsCopying == true, let selection = currentSelection,
+              let text = ReadingSelection.text(selection) else {
+            super.copy(sender)
+            return
+        }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
+    }
+
     override func mouseDown(with event: NSEvent) {
         if canvas?.handleMouseDown(event) == true { return }
         super.mouseDown(with: event)
+        // PDFKit can consume mouseUp in its own tracking loop.
+        if NSApp.currentEvent?.type == .leftMouseUp { finishSelection(event) }
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -905,6 +1039,14 @@ private final class NativePDFView: PDFView {
     override func mouseUp(with event: NSEvent) {
         if canvas?.handleMouseUp(event) == true { return }
         super.mouseUp(with: event)
+        finishSelection(event)
+    }
+
+    private func finishSelection(_ event: NSEvent) {
+        if event.clickCount == 1, event.modifierFlags.intersection([.command, .option, .shift, .control]).isEmpty,
+           let selection = currentSelection, let corrected = ReadingSelection.sameColumn(selection) {
+            setCurrentSelection(corrected, animate: false)
+        }
         canvas?.finishNativeMouseUp()
     }
 

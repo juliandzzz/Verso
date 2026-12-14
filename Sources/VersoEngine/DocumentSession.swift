@@ -218,17 +218,21 @@ public struct SyncPulseTarget: Equatable, Sendable {
     }
 }
 
+public enum ReadingZoomMode: String, Codable, Sendable {
+    case automatic, width, page, manual
+}
+
 public struct HotReloadViewportSnapshot: Sendable {
     public let pageIndex: Int
     public let pagePoint: CGPoint
     public let scaleFactor: CGFloat
-    public let autoScales: Bool
+    public let zoomMode: ReadingZoomMode
 
-    public init(pageIndex: Int, pagePoint: CGPoint, scaleFactor: CGFloat, autoScales: Bool) {
+    public init(pageIndex: Int, pagePoint: CGPoint, scaleFactor: CGFloat, zoomMode: ReadingZoomMode) {
         self.pageIndex = pageIndex
         self.pagePoint = pagePoint
         self.scaleFactor = scaleFactor
-        self.autoScales = autoScales
+        self.zoomMode = zoomMode
     }
 }
 
@@ -249,7 +253,7 @@ public final class DocumentSession {
     // Viewport state
     public var currentPageIndex: Int = 0
     public var scaleFactor: CGFloat = 1.0
-    public var autoScales: Bool = true
+    public var zoomMode: ReadingZoomMode = .automatic
     public var layoutMode: PageLayoutMode = .singlePageContinuous
     public var displaysAsBook: Bool = false
     public var paperTone: PaperTone = ReadingSettings.shared.paperTone

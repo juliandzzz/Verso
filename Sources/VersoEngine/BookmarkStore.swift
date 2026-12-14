@@ -14,7 +14,7 @@ public struct BookmarkEntry: Identifiable, Hashable, Codable, Sendable {
 public struct ReadingPositionEntry: Hashable, Codable, Sendable {
     public let pageIndex: Int
     public let scaleFactor: CGFloat
-    public let autoScales: Bool
+    public let zoomMode: ReadingZoomMode
     public let pagePointX: Double?
     public let pagePointY: Double?
     public let updatedAt: Date
@@ -27,13 +27,13 @@ public struct ReadingPositionEntry: Hashable, Codable, Sendable {
     public init(
         pageIndex: Int,
         scaleFactor: CGFloat,
-        autoScales: Bool,
+        zoomMode: ReadingZoomMode,
         pagePoint: CGPoint? = nil,
         updatedAt: Date = Date()
     ) {
         self.pageIndex = pageIndex
         self.scaleFactor = scaleFactor
-        self.autoScales = autoScales
+        self.zoomMode = zoomMode
         if let pagePoint, pagePoint.x.isFinite, pagePoint.y.isFinite {
             self.pagePointX = Double(pagePoint.x)
             self.pagePointY = Double(pagePoint.y)
@@ -42,6 +42,23 @@ public struct ReadingPositionEntry: Hashable, Codable, Sendable {
             self.pagePointY = nil
         }
         self.updatedAt = updatedAt
+    }
+
+    private enum LegacyKey: CodingKey { case autoScales }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        pageIndex = try values.decode(Int.self, forKey: .pageIndex)
+        scaleFactor = try values.decode(CGFloat.self, forKey: .scaleFactor)
+        pagePointX = try values.decodeIfPresent(Double.self, forKey: .pagePointX)
+        pagePointY = try values.decodeIfPresent(Double.self, forKey: .pagePointY)
+        updatedAt = try values.decode(Date.self, forKey: .updatedAt)
+        if let mode = try values.decodeIfPresent(ReadingZoomMode.self, forKey: .zoomMode) {
+            zoomMode = mode
+        } else {
+            let legacy = try decoder.container(keyedBy: LegacyKey.self)
+            zoomMode = try legacy.decode(Bool.self, forKey: .autoScales) ? .automatic : .manual
+        }
     }
 }
 
@@ -96,11 +113,11 @@ public final class BookmarkStore {
         for fileURL: URL,
         pageIndex: Int,
         scaleFactor: CGFloat,
-        autoScales: Bool,
+        zoomMode: ReadingZoomMode,
         pagePoint: CGPoint? = nil
     ) {
         readingPositions[path(for: fileURL)] = ReadingPositionEntry(
-            pageIndex: pageIndex, scaleFactor: scaleFactor, autoScales: autoScales, pagePoint: pagePoint, updatedAt: Date()
+            pageIndex: pageIndex, scaleFactor: scaleFactor, zoomMode: zoomMode, pagePoint: pagePoint, updatedAt: Date()
         )
         trimReadingPositions()
         readingPositionCount = readingPositions.count

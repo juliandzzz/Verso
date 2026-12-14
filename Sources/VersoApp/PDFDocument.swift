@@ -2,6 +2,7 @@ import AppKit
 import Darwin
 import Observation
 import PDFKit
+import VersoCanvas
 import VersoEngine
 import SkimNotes
 import UniformTypeIdentifiers
@@ -185,7 +186,7 @@ final class VersoPDFDocument: NSDocument {
               session.scaleFactor.isFinite, session.scaleFactor > 0 else { return }
         let point = contentsController?.captureViewports().primary.pagePoint
         BookmarkStore.shared.saveReadingPosition(for: url, pageIndex: session.currentPageIndex,
-                                                 scaleFactor: session.scaleFactor, autoScales: session.autoScales,
+                                                 scaleFactor: session.scaleFactor, zoomMode: session.zoomMode,
                                                  pagePoint: point)
     }
 
@@ -223,7 +224,7 @@ final class VersoPDFDocument: NSDocument {
         let resolved = PDFKit.PDFDocument.resolvePDFURL(for: url)
         let fingerprint = ReadingSettings.shared.diskCacheEnabled ? DocumentDiskCache.fingerprint(for: resolved) : nil
         let data = try Data(contentsOf: resolved, options: .mappedIfSafe)
-        guard let document = PDFKit.PDFDocument(data: data) else {
+        guard let document = ReaderPDFDocument(data: data) else {
             throw CocoaError(.fileReadCorruptFile, userInfo: [NSURLErrorKey: resolved])
         }
         // A producer can atomically replace the PDF while it is being read.
@@ -248,13 +249,13 @@ final class VersoPDFDocument: NSDocument {
             let position = settings.rememberReadingPosition ? BookmarkStore.shared.readingPosition(for: url) : nil
             session.currentPageIndex = position?.pageIndex ?? 0
             session.scaleFactor = position?.scaleFactor ?? CGFloat(settings.defaultScaleFactor)
-            session.autoScales = position?.autoScales ?? settings.defaultAutoScales
+            session.zoomMode = position?.zoomMode ?? (settings.defaultAutoScales ? .automatic : .manual)
             if let position, let pagePoint = position.pagePoint {
                 let initial = HotReloadViewportSnapshot(
                     pageIndex: max(0, min(position.pageIndex, max(0, document.pageCount - 1))),
                     pagePoint: pagePoint,
                     scaleFactor: position.scaleFactor,
-                    autoScales: position.autoScales
+                    zoomMode: position.zoomMode
                 )
                 viewports = (initial, nil)
             }

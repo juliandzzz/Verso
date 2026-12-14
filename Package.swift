@@ -80,7 +80,7 @@ let package = Package(
         ),
         .testTarget(
             name: "VersoAppTests",
-            dependencies: ["VersoApp", "VersoEngine", .product(name: "SkimNotes", package: "SkimNotes")],
+            dependencies: ["VersoApp", "VersoCanvas", "VersoEngine", .product(name: "SkimNotes", package: "SkimNotes")],
             linkerSettings: [.unsafeFlags(["-Lcrates/verso-core/target/release", "-lverso_core"])]
         ),
         .testTarget(

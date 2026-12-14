@@ -276,6 +276,15 @@ struct VersoEngineTests {
         #expect(await constrained.loadThumbnail(for: fingerprint, pageIndex: 1, pixelWidth: 32, pixelHeight: 24) != nil)
     }
 
+    @Test func legacyPositionsPreserveAutomaticAndManualZoom() throws {
+        for automatic in [false, true] {
+            let record: [String: Any] = ["pageIndex": 2, "scaleFactor": 1.5, "updatedAt": 0, "autoScales": automatic]
+            let data = try JSONSerialization.data(withJSONObject: record)
+            let entry = try JSONDecoder().decode(ReadingPositionEntry.self, from: data)
+            #expect(entry.zoomMode == (automatic ? .automatic : .manual))
+        }
+    }
+
     @Test @MainActor func bookmarksAndReadingPositionsPersistAndAreScopedToTheFile() throws {
         let fixture = try Fixture()
         let storage = fixture.directory.appendingPathComponent("library.json")
@@ -283,7 +292,7 @@ struct VersoEngineTests {
         let store = BookmarkStore(storageURL: storage)
         store.addBookmark(title: "Introduction", fileURL: fixture.pdf, pageIndex: 0)
         store.addBookmark(title: "References", fileURL: otherFile, pageIndex: 4)
-        store.saveReadingPosition(for: fixture.pdf, pageIndex: 3, scaleFactor: 1.75, autoScales: false)
+        store.saveReadingPosition(for: fixture.pdf, pageIndex: 3, scaleFactor: 1.75, zoomMode: .manual)
 
         let reopened = BookmarkStore(storageURL: storage)
         let bookmark = try #require(reopened.bookmarks(for: fixture.pdf).first)
@@ -291,7 +300,7 @@ struct VersoEngineTests {
         #expect(bookmark.fileURL == fixture.pdf && bookmark.pageIndex == 0)
         #expect(reopened.bookmarks(for: otherFile).map(\.title) == ["References"])
         let position = try #require(reopened.readingPosition(for: fixture.pdf))
-        #expect(position.pageIndex == 3 && position.scaleFactor == 1.75 && !position.autoScales)
+        #expect(position.pageIndex == 3 && position.scaleFactor == 1.75 && position.zoomMode == .manual)
         #expect(reopened.readingPosition(for: otherFile) == nil)
 
         reopened.removeBookmark(id: bookmark.id)
@@ -307,7 +316,7 @@ struct VersoEngineTests {
         let documents = (0...200).map { fixture.directory.appendingPathComponent("document-" + String($0) + ".pdf") }
         let store = BookmarkStore(storageURL: storage)
         for (index, url) in documents.enumerated() {
-            store.saveReadingPosition(for: url, pageIndex: index, scaleFactor: 1, autoScales: true)
+            store.saveReadingPosition(for: url, pageIndex: index, scaleFactor: 1, zoomMode: .automatic)
         }
 
         let reopened = BookmarkStore(storageURL: storage)
@@ -429,12 +438,13 @@ struct VersoEngineTests {
         let storage = fixture.directory.appendingPathComponent("library.json")
         let store = BookmarkStore(storageURL: storage)
         store.addBookmark(title: "Section 2", fileURL: fixture.pdf, pageIndex: 2)
-        store.saveReadingPosition(for: fixture.pdf, pageIndex: 5, scaleFactor: 1.4, autoScales: false, pagePoint: CGPoint(x: 12, y: 345))
+        store.saveReadingPosition(for: fixture.pdf, pageIndex: 5, scaleFactor: 1.4, zoomMode: .width, pagePoint: CGPoint(x: 12, y: 345))
         #expect(store.readingPositionCount == 1)
 
         let reopened = BookmarkStore(storageURL: storage)
         let pos = try #require(reopened.readingPosition(for: fixture.pdf))
         #expect(pos.pagePoint == CGPoint(x: 12, y: 345))
+        #expect(pos.zoomMode == .width)
         #expect(reopened.readingPositionCount == 1)
 
         reopened.clearReadingPositions()
