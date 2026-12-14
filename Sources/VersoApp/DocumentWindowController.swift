@@ -12,7 +12,7 @@ final class DocumentWindowController: NSWindowController, NSMenuItemValidation {
 
     private unowned let pdfDocument: VersoPDFDocument
     private var session: DocumentSession { pdfDocument.session }
-    private let split = NSSplitViewController()
+    private let split = ReaderSplitController()
     private let canvas = PDFCanvasView()
     private var readerSplit: NSSplitView?
     private let center = NSViewController()
@@ -105,7 +105,7 @@ final class DocumentWindowController: NSWindowController, NSMenuItemValidation {
             presentation?.replacePDF(document)
             replacingPDF = false
             updateCurrentPage(canvas.currentPage.map(document.index(for:)) ?? session.currentPageIndex)
-            updateScale(canvas.scaleFactor, auto: canvas.autoScales)
+            updateScale(canvas.scaleFactor, mode: canvas.zoomMode)
         }
         wakeStatus()
         snapshots.forEach { $0.replacePDF(document) }
@@ -146,14 +146,14 @@ final class DocumentWindowController: NSWindowController, NSMenuItemValidation {
     }
 
     @objc func findText(_ sender: Any?) {
-        if leftItem.isCollapsed { leftItem.isCollapsed = false }
+        if leftItem.isCollapsed { split.toggleSidebar(nil) }
         left.focusSearch()
     }
     @objc func findNext(_ sender: Any?) { showMatch(backward: false) }
     @objc func findPrevious(_ sender: Any?) { showMatch(backward: true) }
 
     private func showMatch(backward: Bool) {
-        if leftItem.isCollapsed { leftItem.isCollapsed = false }
+        if leftItem.isCollapsed { split.toggleSidebar(nil) }
         left.moveToMatch(backward: backward)
     }
 
@@ -166,22 +166,20 @@ final class DocumentWindowController: NSWindowController, NSMenuItemValidation {
     }
     @objc func nextPage(_ sender: Any?) { jump(session.currentPageIndex + 1) }
     @objc func previousPage(_ sender: Any?) { jump(session.currentPageIndex - 1) }
-    @objc func zoomIn(_ sender: Any?) { setScale(canvas.scaleFactor * 1.2) }
-    @objc func zoomOut(_ sender: Any?) { setScale(canvas.scaleFactor / 1.2) }
+    @objc func zoomIn(_ sender: Any?) { zoom(.scale(canvas.scaleFactor * 1.2)) }
+    @objc func zoomOut(_ sender: Any?) { zoom(.scale(canvas.scaleFactor / 1.2)) }
     @objc func actualSize(_ sender: Any?) { zoom(.scale(1)) }
     @objc func fitPage(_ sender: Any?) { zoom(.page) }
     @objc func fitWidth(_ sender: Any?) { zoom(.width) }
     @objc func automaticZoom(_ sender: Any?) { zoom(.automatic) }
 
     private func zoom(_ action: ReaderZoom) {
+        guard session.pageCount > 0 else { return }
         switch action {
-        case .automatic:
-            canvas.autoScales = true
-            updateScale(canvas.scaleFactor, auto: true)
-        case .page, .width:
-            if let scale = canvas.fittingScale(widthOnly: action == .width) { setScale(scale) }
-        case .scale(let scale):
-            setScale(scale)
+        case .automatic: canvas.setZoomMode(.automatic)
+        case .page: canvas.setZoomMode(.page)
+        case .width: canvas.setZoomMode(.width)
+        case .scale(let scale): canvas.scaleFactor = scale
         }
     }
 
@@ -246,6 +244,9 @@ final class DocumentWindowController: NSWindowController, NSMenuItemValidation {
             item.title = session.isOverviewVisible ? "Hide Overview" : "Show Overview"
         case #selector(toggleReadingBar(_:)):
             item.title = session.isReadingBarActive ? "Hide Reading Bar" : "Show Reading Bar"
+        case #selector(automaticZoom(_:)): item.state = session.zoomMode == .automatic ? .on : .off
+        case #selector(fitPage(_:)): item.state = session.zoomMode == .page ? .on : .off
+        case #selector(fitWidth(_:)): item.state = session.zoomMode == .width ? .on : .off
         case #selector(selectPaperTone(_:)):
             item.state = item.representedObject as? PaperTone == session.paperTone ? .on : .off
         case #selector(toggleBookLayout(_:)):
@@ -471,7 +472,7 @@ final class DocumentWindowController: NSWindowController, NSMenuItemValidation {
         mountPrimaryReaderView(canvas)
         connect(canvas)
         canvas.onPageChanged = { [weak self] in self?.updateCurrentPage($0) }
-        canvas.onScaleChanged = { [weak self] in self?.updateScale($0, auto: $1) }
+        canvas.onScaleChanged = { [weak self] in self?.updateScale($0, mode: $1) }
         canvas.onLiveScrollChanged = { [weak self] in self?.handleLiveScroll($0) }
         connectPanes()
         installChrome()
@@ -513,7 +514,7 @@ final class DocumentWindowController: NSWindowController, NSMenuItemValidation {
         view.onAnnotationSelected = { [weak self] note in
             guard let self else { return }
             session.selectedAnnotationID = note.flatMap(pdfDocument.annotationID(for:))
-            if note != nil { if rightItem.isCollapsed { rightItem.isCollapsed = false } }
+            if note != nil, rightItem.isCollapsed { split.toggleInspector(nil) }
             if !rightItem.isCollapsed { right.reflectSelection() }
         }
         view.onInverseSyncRequested = { [weak self] index, point, text in
@@ -702,7 +703,7 @@ final class DocumentWindowController: NSWindowController, NSMenuItemValidation {
         if !isLiveScrolling && scrollSettleTask == nil {
             Task { [thumbnails = pdfDocument.thumbnails] in await thumbnails.setPaused(false) }
         }
-        updateScale(canvas.scaleFactor, auto: canvas.autoScales)
+        updateScale(canvas.scaleFactor, mode: canvas.zoomMode)
         saveSplitState()
         left.setThumbnailRenderingEnabled(!session.isOverviewVisible && !leftItem.isCollapsed)
         trimThumbnailsIfIdle()
@@ -794,11 +795,11 @@ final class DocumentWindowController: NSWindowController, NSMenuItemValidation {
         wakeStatus()
     }
 
-    private func updateScale(_ scale: CGFloat, auto: Bool) {
+    private func updateScale(_ scale: CGFloat, mode: ReadingZoomMode) {
         guard !replacingPDF, !isResizingSplit, scale.isFinite, scale > 0 else { return }
-        let changed = session.scaleFactor != scale || session.autoScales != auto
+        let changed = session.scaleFactor != scale || session.zoomMode != mode
         session.scaleFactor = scale
-        session.autoScales = auto
+        session.zoomMode = mode
         if changed { pdfDocument.scheduleReadingPositionSave() }
         dismissQuickActions()
         wakeStatus()
@@ -823,12 +824,6 @@ final class DocumentWindowController: NSWindowController, NSMenuItemValidation {
         for view in [canvas, secondary].compactMap({ $0 }) {
             view.activeTool = session.activeTool; view.activeColor = session.activeColor; view.activeLineWidth = session.activeLineWidth
         }
-    }
-    private func setScale(_ value: CGFloat) {
-        guard session.pageCount > 0 else { return }
-        canvas.autoScales = false
-        canvas.scaleFactor = min(max(canvas.minScaleFactor, value), canvas.maxScaleFactor)
-        updateScale(canvas.scaleFactor, auto: false)
     }
 }
 

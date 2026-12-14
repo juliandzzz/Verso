@@ -2,7 +2,7 @@
 
 Academic PDF reader for Apple Silicon macOS with native PDFKit rendering, Rust SyncTeX/Typst sync, and SkimNotes.
 
-**Status:** `v0.1.0` (early release) · **Requires:** Apple Silicon (`arm64`), macOS 27.0+ (`Package.swift` deployment target) · **Signing:** Ad-hoc signed (not notarized) · **License:** No `LICENSE` file yet (all rights reserved; no grant to modify or redistribute).
+**Status:** `v0.2.0` (early release) · **Requires:** Apple Silicon (`arm64`), macOS 27.0+ (`Package.swift` deployment target) · **Signing:** Ad-hoc signed (not notarized) · **License:** No `LICENSE` file yet (all rights reserved; no grant to modify or redistribute).
 
 ![Verso displaying an academic paper with its Table of Contents sidebar and unified toolbar](docs/assets/verso-hero.png)
 *Verso rendering a Typst-compiled technical note with its AppKit sidebar outline and native `PDFKit` canvas.*
@@ -20,8 +20,8 @@ open -a Verso paper.pdf
 
 ### Install the prebuilt app (macOS 27.0+, Apple Silicon)
 
-1. Download `Verso-0.1.0-arm64-macOS.zip` from [GitHub Releases](https://github.com/juliandzzz/Verso/releases/tag/v0.1.0), unzip it, and move `Verso.app` into `/Applications`.
-2. Because `v0.1.0` is ad-hoc signed rather than Apple-notarized, Gatekeeper blocks first launch unless you clear quarantine (verify the SHA-256 checksum on the release page first, or build from source below instead):
+1. Download `Verso-0.2.0-arm64-macOS.zip` from [GitHub Releases](https://github.com/juliandzzz/Verso/releases/tag/v0.2.0), unzip it, and move `Verso.app` into `/Applications`.
+2. Because `v0.2.0` is ad-hoc signed rather than Apple-notarized, Gatekeeper blocks first launch unless you clear quarantine (verify the SHA-256 checksum on the release page first, or build from source below instead):
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/Verso.app
@@ -71,7 +71,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test
 | LaTeX / Typst sync | Native `.synctex(.gz)` + heuristic Typst AST/anchor sync | Native SyncTeX | None | SyncTeX via external config |
 | Annotations & notes | SkimNotes xattr/`.pdfd` read/write + MD/JSON/TXT export | Native SkimNotes | Standard embedded PDF annotations | Separate SQLite database |
 | Forms, signatures, editing | Not supported | Limited | Full forms, signatures, page edits | Not supported |
-| Platform & maturity | Apple Silicon, macOS 27.0+ only; `v0.1.0` ad-hoc signed | Intel + Apple Silicon macOS; mature, notarized | Built into macOS | macOS, Linux, Windows; mature |
+| Platform & maturity | Apple Silicon, macOS 27.0+ only; `v0.2.0` ad-hoc signed | Intel + Apple Silicon macOS; mature, notarized | Built into macOS | macOS, Linux, Windows; mature |
 
 Choose **Skim** if you need Intel Macs, macOS 26 or earlier, notarized builds, or AppleScript automation. Choose **Preview** if you fill forms, sign PDFs, or rearrange pages. Choose **Sioyek** if you want cross-platform keyboard-first navigation or portal windows on Linux/Windows.
 
@@ -79,7 +79,7 @@ Choose **Skim** if you need Intel Macs, macOS 26 or earlier, notarized builds, o
 
 - **macOS 26 or earlier, Intel Macs, Linux, or Windows:** `Package.swift` sets the deployment target to macOS 27.0 (`arm64`, using macOS 26+ `NSGlassEffectView` APIs), and releases ship Apple Silicon binaries only.
 - **PDF editing, forms, signatures, or OCR:** Verso is a reader and annotator; it does not edit page content, fill interactive AcroForms, sign documents, or run OCR.
-- **Notarized enterprise distribution or open-source reuse:** `v0.1.0` is ad-hoc signed and currently has no `LICENSE` file.
+- **Notarized enterprise distribution or open-source reuse:** `v0.2.0` is ad-hoc signed and currently has no `LICENSE` file.
 - **Cloud sync or mobile companions:** Bookmarks, reading positions, disk cache, and SkimNotes are stored strictly locally.
 
 ## Further Reading
