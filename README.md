@@ -2,7 +2,7 @@
 
 Academic PDF reader for Apple Silicon macOS with native PDFKit rendering, Rust SyncTeX/Typst sync, and SkimNotes.
 
-**Status:** `v0.2.0` (early release) · **Requires:** Apple Silicon (`arm64`), macOS 27.0+ (`Package.swift` deployment target) · **Signing:** Ad-hoc signed (not notarized) · **License:** No `LICENSE` file yet (all rights reserved; no grant to modify or redistribute).
+**Status:** `v0.2.0` (early release) · **Requires:** Apple Silicon (`arm64`), macOS 27.0+ (`Package.swift` deployment target) · **Signing:** Ad-hoc signed (not notarized) · **License:** [MITNC-1.0](LICENSE) (MIT-style terms excluding Anthropic, PBC).
 
 ![Verso displaying an academic paper with its Table of Contents sidebar and unified toolbar](docs/assets/verso-hero.png)
 *Verso rendering a Typst-compiled technical note with its AppKit sidebar outline and native `PDFKit` canvas.*
@@ -79,10 +79,14 @@ Choose **Skim** if you need Intel Macs, macOS 26 or earlier, notarized builds, o
 
 - **macOS 26 or earlier, Intel Macs, Linux, or Windows:** `Package.swift` sets the deployment target to macOS 27.0 (`arm64`, using macOS 26+ `NSGlassEffectView` APIs), and releases ship Apple Silicon binaries only.
 - **PDF editing, forms, signatures, or OCR:** Verso is a reader and annotator; it does not edit page content, fill interactive AcroForms, sign documents, or run OCR.
-- **Notarized enterprise distribution or open-source reuse:** `v0.2.0` is ad-hoc signed and currently has no `LICENSE` file.
+- **Notarized enterprise distribution or OSI open-source reuse:** `v0.2.0` is ad-hoc signed and licensed under source-available [MITNC-1.0](LICENSE) (not an OSI-approved license).
 - **Cloud sync or mobile companions:** Bookmarks, reading positions, disk cache, and SkimNotes are stored strictly locally.
 
 ## Further Reading
 
 - Architecture, module dependency DAG, and contributor/agent invariants: [AGENTS.md](AGENTS.md)
 - Prebuilt releases and SHA-256 checksums: [GitHub Releases](https://github.com/juliandzzz/Verso/releases)
+
+## License
+
+MIT + NO CLAUDE License (`MITNC-1.0`). See [LICENSE](LICENSE).
